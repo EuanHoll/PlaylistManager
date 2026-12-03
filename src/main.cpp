@@ -16,7 +16,7 @@
 #include "VRUIControls/MouseButtonEventData.hpp"
 #include "VRUIControls/VRInputModule.hpp"
 #include "assets.hpp"
-#include "beatsaber-hook/shared/utils/hooking.hpp"
+#include "beatsaber-hook/shared/hooking.hpp"
 #include "bsml/shared/BSML.hpp"
 #include "bsml/shared/BSML/MainThreadScheduler.hpp"
 #include "bsml/shared/BSMLDataCache.hpp"
@@ -122,7 +122,7 @@ MAKE_HOOK_MATCH(StandardLevelDetailView_RefreshContent, &StandardLevelDetailView
             return;
         auto diffs = Utils::GetHighlightedDifficulties(*song, self->_beatmapCharacteristicSegmentedControlController->selectedBeatmapCharacteristic);
 
-        logger.debug("highlighting difficulties {} for level {} in playlist {}", diffs, song->SongName.value_or(song->LevelID), playlist->name);
+        logger.debug("highlighting difficulties {} for level {} in playlist {}", diffs, song->songName.value_or(song->levelid), playlist->name);
 
         for (int diff : diffs) {
             auto cell = cells[self->_beatmapDifficultySegmentedControlController->GetClosestDifficultyIndex(diff)];
@@ -133,9 +133,7 @@ MAKE_HOOK_MATCH(StandardLevelDetailView_RefreshContent, &StandardLevelDetailView
 }
 
 extern "C" void setup(CModInfo* info) {
-    info->id = MOD_ID;
-    info->version = VERSION;
-    modInfo.assign(*info);
+    *info = modInfo.to_c();
 
     Paper::Logger::RegisterFileContextId(MOD_ID);
 
@@ -143,7 +141,6 @@ extern "C" void setup(CModInfo* info) {
 }
 
 extern "C" void late_load() {
-    il2cpp_functions::Init();
     custom_types::Register::AutoRegister();
 
     logger.info("Installing hooks...");
@@ -155,17 +152,17 @@ extern "C" void late_load() {
     logger.info("Installed all hooks!");
 
     BSML::Register::RegisterMenuButton("Manage Playlists", "Open the PlaylistManager menu", Manager::PresentMenu);
-    SongCore::API::Loading::GetCustomLevelPacksRefreshedEvent().addCallback([](auto) {
+    SongCore::API::Loading::GetCustomLevelPacksRefreshedEvent() += [](auto) {
         if (!MainMenu::InstanceCreated())
             return;
         PlaylistGrid::GetInstance()->Refresh();
         PlaylistInfo::GetInstance()->Refresh();
         PlaylistSongs::GetInstance()->Refresh();
-    });
-    SongCore::API::Loading::GetSongsLoadedEvent().addCallback([](auto) {
+    };
+    SongCore::API::Loading::GetSongsLoadedEvent() += [](auto) {
         if (MainMenu::InstanceCreated())
             AllSongs::GetInstance()->Refresh();
-    });
+    };
 }
 
 #define BSML_IMAGE(name) \

@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "BGLib/Polyglot/Localization.hpp"
+#include "GlobalNamespace/BeatmapCharacteristicExtensions.hpp"
 #include "GlobalNamespace/IPreviewMediaData.hpp"
 #include "HMUI/IconSegmentedControlCell.hpp"
 #include "HMUI/ImageView.hpp"
@@ -30,7 +31,7 @@
 #include "customtypes/mainmenu.hpp"
 #include "main.hpp"
 #include "metacore/shared/delegates.hpp"
-#include "metacore/shared/songs.hpp"
+#include "metacore-bs/shared/songs.hpp"
 #include "metacore/shared/strings.hpp"
 #include "metacore/shared/unity.hpp"
 
@@ -61,10 +62,11 @@ namespace Utils {
         tableView->RefreshCells(true, false);
     }
 
-    StringW CharacteristicName(GlobalNamespace::BeatmapCharacteristicSO* characteristic) {
-        auto ret = BGLib::Polyglot::Localization::Get(characteristic->characteristicNameLocalizationKey);
+    StringW CharacteristicName(GlobalNamespace::BeatmapCharacteristic characteristic) {
+        auto key = GlobalNamespace::BeatmapCharacteristicExtensions::NameLocalizationKey(characteristic);
+        auto ret = BGLib::Polyglot::Localization::Get(key);
         if (!ret)
-            ret = characteristic->characteristicNameLocalizationKey;
+            ret = key;
         return ret;
     }
 
@@ -79,56 +81,59 @@ namespace Utils {
     }
 
     int GetLevelIndex(PlaylistCore::Playlist* playlist, GlobalNamespace::BeatmapLevel* level) {
-        return playlist->playlistCS->_beatmapLevels.index_of(level).value_or(-1);
+        auto idx = playlist->playlistCS->_beatmapLevels.index_of(level);
+        return idx == (il2cpp_array_size_t) -1 ? -1 : (int) idx;
     }
 
     PlaylistCore::BPSong* GetLevelJson(PlaylistCore::Playlist* playlist, GlobalNamespace::BeatmapLevel* level) {
         if (!level)
             return nullptr;
-        for (auto& song : playlist->playlistJSON.Songs) {
-            if (song.LevelID == level->levelID || song.Hash && MetaCore::Strings::IEquals(*song.Hash, MetaCore::Songs::GetHash(level)))
+        for (auto& song : playlist->playlistJSON.songs) {
+            if (song.levelid == level->levelID || song.hash && MetaCore::Strings::IEquals(*song.hash, MetaCore::Songs::GetHash(level)))
                 return &song;
         }
         return nullptr;
     }
 
-    std::set<int> GetHighlightedDifficulties(PlaylistCore::BPSong const& song, GlobalNamespace::BeatmapCharacteristicSO* characteristic) {
+    std::set<int> GetHighlightedDifficulties(PlaylistCore::BPSong const& song, GlobalNamespace::BeatmapCharacteristic characteristic) {
         std::set<int> ret = {};
-        if (!song.Difficulties)
+        if (!song.difficulties)
             return ret;
-        for (auto& diff : *song.Difficulties) {
-            if (!MetaCore::Strings::IEquals(diff.Characteristic, characteristic->serializedName))
+        auto serializedName = GlobalNamespace::BeatmapCharacteristicExtensions::SerializedName(characteristic);
+        for (auto& diff : *song.difficulties) {
+            if (!MetaCore::Strings::IEquals(diff.characteristic, serializedName))
                 continue;
             auto namePos =
-                std::find_if(DiffNames.begin(), DiffNames.end(), [&diff](auto& name) { return MetaCore::Strings::IEquals(name, diff.Name); });
+                std::find_if(DiffNames.begin(), DiffNames.end(), [&diff](auto& name) { return MetaCore::Strings::IEquals(name, diff.name); });
             if (namePos != DiffNames.end())
                 ret.emplace(std::distance(DiffNames.begin(), namePos));
         }
         return ret;
     }
 
-    bool IsDifficultyHighlighted(PlaylistCore::BPSong const& song, GlobalNamespace::BeatmapCharacteristicSO* characteristic, int difficulty) {
-        if (!song.Difficulties)
+    bool IsDifficultyHighlighted(PlaylistCore::BPSong const& song, GlobalNamespace::BeatmapCharacteristic characteristic, int difficulty) {
+        if (!song.difficulties)
             return false;
-        for (auto& diff : *song.Difficulties) {
-            if (!MetaCore::Strings::IEquals(diff.Characteristic, characteristic->serializedName))
+        auto serializedName = GlobalNamespace::BeatmapCharacteristicExtensions::SerializedName(characteristic);
+        for (auto& diff : *song.difficulties) {
+            if (!MetaCore::Strings::IEquals(diff.characteristic, serializedName))
                 continue;
-            if (MetaCore::Strings::IEquals(diff.Name, DiffNames[difficulty]))
+            if (MetaCore::Strings::IEquals(diff.name, DiffNames[difficulty]))
                 return true;
         }
         return false;
     }
 
     void SetDifficultyHighlighted(PlaylistCore::BPSong& song, std::string characteristicSerializedName, int difficulty, bool value) {
-        if (!song.Difficulties)
-            song.Difficulties.emplace();
-        auto& diffs = *song.Difficulties;
+        if (!song.difficulties)
+            song.difficulties.emplace();
+        auto& diffs = *song.difficulties;
 
         auto foundItr = diffs.end();
         for (auto itr = diffs.begin(); itr != diffs.end(); itr++) {
-            if (!MetaCore::Strings::IEquals(itr->Characteristic, characteristicSerializedName))
+            if (!MetaCore::Strings::IEquals(itr->characteristic, characteristicSerializedName))
                 continue;
-            if (MetaCore::Strings::IEquals(itr->Name, DiffNames[difficulty])) {
+            if (MetaCore::Strings::IEquals(itr->name, DiffNames[difficulty])) {
                 if (foundItr == diffs.end())
                     foundItr = itr;
                 else
@@ -138,8 +143,8 @@ namespace Utils {
         bool found = foundItr != diffs.end();
         if (value && !found) {
             auto& added = diffs.emplace_back();
-            added.Characteristic = characteristicSerializedName;
-            added.Name = DiffNames[difficulty];
+            added.characteristic = characteristicSerializedName;
+            added.name = DiffNames[difficulty];
         } else if (!value && found)
             diffs.erase(foundItr);
     }
@@ -298,9 +303,12 @@ namespace Utils {
     UnityEngine::Material* GetCurvedCornersMaterial() {
         static UnityW<UnityEngine::Material> material;
         if (!material) {
-            material = UnityEngine::Resources::FindObjectsOfTypeAll<UnityEngine::Material*>()->First([](auto mat) {
-                return mat->name == std::string("UINoGlowRoundEdge");
-            });
+            for (auto mat : UnityEngine::Resources::FindObjectsOfTypeAll<UnityEngine::Material*>()) {
+                if (mat->name == std::string("UINoGlowRoundEdge")) {
+                    material = mat;
+                    break;
+                }
+            }
         }
         return material;
     }

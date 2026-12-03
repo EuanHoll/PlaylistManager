@@ -12,7 +12,7 @@
 #include "customtypes/playlistinfo.hpp"
 #include "customtypes/playlistsongs.hpp"
 #include "main.hpp"
-#include "metacore/shared/songs.hpp"
+#include "metacore-bs/shared/songs.hpp"
 #include "playlistcore/shared/PlaylistCore.hpp"
 #include "shortcuts.hpp"
 #include "songcore/shared/SongCore.hpp"
@@ -166,15 +166,15 @@ namespace Manager {
     void ResetAddition() {
         addingPlaylist.emplace();
         auto& json = addingPlaylist->playlistJSON;
-        json.PlaylistTitle = "New Playlist";
-        json.PlaylistAuthor = "Playlist Manager";
+        json.playlistTitle = "New Playlist";
+        json.playlistAuthor = "Playlist Manager";
         selectedPlaylist = &addingPlaylist.value();
         PlaylistInfo::GetInstance()->Refresh();
         MainMenu::GetInstance()->ShowCreation();
     }
 
     void ConfirmAddition(bool select) {
-        logger.info("adding new playlist {}", addingPlaylist->playlistJSON.PlaylistTitle);
+        logger.info("adding new playlist {}", addingPlaylist->playlistJSON.playlistTitle);
         shouldReload = false;
         auto [_, added] = PlaylistCore::AddPlaylist(addingPlaylist->playlistJSON, true);
         if (addingPlaylist->imageIndex != -1)
@@ -207,7 +207,7 @@ namespace Manager {
     void SetPlaylistName(std::string value) {
         if (!selectedPlaylist)
             return;
-        selectedPlaylist->playlistJSON.PlaylistTitle = value;
+        selectedPlaylist->playlistJSON.playlistTitle = value;
         if (!addingPlaylist)
             selectedPlaylist->Save();
         // PlaylistInfo::GetInstance()->Refresh();
@@ -217,9 +217,9 @@ namespace Manager {
         if (!selectedPlaylist)
             return;
         if (value.empty())
-            selectedPlaylist->playlistJSON.PlaylistAuthor = std::nullopt;
+            selectedPlaylist->playlistJSON.playlistAuthor = std::nullopt;
         else
-            selectedPlaylist->playlistJSON.PlaylistAuthor = value;
+            selectedPlaylist->playlistJSON.playlistAuthor = value;
         if (!addingPlaylist)
             selectedPlaylist->Save();
         // PlaylistInfo::GetInstance()->Refresh();
@@ -228,7 +228,7 @@ namespace Manager {
     void SetPlaylistDescription(std::string value) {
         if (!selectedPlaylist)
             return;
-        selectedPlaylist->playlistJSON.PlaylistDescription = value;
+        selectedPlaylist->playlistJSON.playlistDescription = value;
         if (!addingPlaylist)
             selectedPlaylist->Save();
         // PlaylistInfo::GetInstance()->Refresh();
@@ -257,8 +257,8 @@ namespace Manager {
     void ClearHighlights() {
         if (!selectedPlaylist)
             return;
-        for (auto& song : selectedPlaylist->playlistJSON.Songs)
-            song.Difficulties.reset();
+        for (auto& song : selectedPlaylist->playlistJSON.songs)
+            song.difficulties.reset();
         if (!addingPlaylist)
             selectedPlaylist->Save();
     }
@@ -274,8 +274,8 @@ namespace Manager {
         if (!selectedPlaylist)
             return;
         auto& json = selectedPlaylist->playlistJSON;
-        if (json.CustomData)
-            json.CustomData->SyncURL.reset();
+        if (json.customData)
+            json.customData->syncURL.reset();
         if (!addingPlaylist)
             selectedPlaylist->Save();
         PlaylistInfo::GetInstance()->Refresh();
@@ -347,9 +347,9 @@ namespace Manager {
         PlaylistInfo::GetInstance()->RefreshProcessing();
 
         auto& json = processingPlaylist->playlistJSON;
-        if (!json.CustomData.has_value() || !json.CustomData->SyncURL.has_value())
+        if (!json.customData.has_value() || !json.customData->syncURL.has_value())
             return;
-        auto url = *json.CustomData->SyncURL;
+        auto url = *json.customData->syncURL;
 
         WebUtils::GetAsync<WebUtils::StringResponse>({url}, [url](WebUtils::StringResponse response) {
             BSML::MainThreadScheduler::Schedule([url, response]() {
@@ -360,16 +360,16 @@ namespace Manager {
                     PlaylistInfo::GetInstance()->RefreshProcessing();
                     return;
                 }
-                try {
-                    ReadFromString(*response.responseData, processingPlaylist->playlistJSON);
-                } catch (JSONException const& exc) {
-                    logger.error("reading playlist sync response failed: {} ({})", exc.what(), url);
+                if (auto parsed = PlaylistCore::ReadPlaylistJSON(*response.responseData)) {
+                    processingPlaylist->playlistJSON = std::move(*parsed);
+                } else {
+                    logger.error("reading playlist sync response failed ({})", url);
                 }
                 // keep sync url if none is downloaded
-                if (!processingPlaylist->playlistJSON.CustomData)
-                    processingPlaylist->playlistJSON.CustomData.emplace();
-                if (!processingPlaylist->playlistJSON.CustomData->SyncURL)
-                    processingPlaylist->playlistJSON.CustomData->SyncURL = url;
+                if (!processingPlaylist->playlistJSON.customData)
+                    processingPlaylist->playlistJSON.customData.emplace();
+                if (!processingPlaylist->playlistJSON.customData->syncURL)
+                    processingPlaylist->playlistJSON.customData->syncURL = url;
                 processingPlaylist->Save();
                 SetShouldReload(processingPlaylist);
                 Reload();

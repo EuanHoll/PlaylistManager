@@ -2,8 +2,10 @@
 
 #include "BGLib/Polyglot/Localization.hpp"
 #include "GlobalNamespace/BeatmapCharacteristicCollection.hpp"
+#include "GlobalNamespace/BeatmapCharacteristicExtensions.hpp"
 #include "GlobalNamespace/BeatmapCharacteristicsDropdown.hpp"
 #include "GlobalNamespace/BeatmapDifficultyMethods.hpp"
+#include "GlobalNamespace/GameplayType.hpp"
 #include "GlobalNamespace/PlayerData.hpp"
 #include "GlobalNamespace/SearchFilterParamsViewController.hpp"
 #include "HMUI/ScrollView.hpp"
@@ -25,7 +27,7 @@
 #include "main.hpp"
 #include "manager.hpp"
 #include "metacore/shared/delegates.hpp"
-#include "metacore/shared/ui.hpp"
+#include "metacore-bs/shared/ui.hpp"
 #include "songcore/shared/SongCore.hpp"
 #include "utils.hpp"
 
@@ -46,16 +48,18 @@ void AllSongs::SetupFields() {
     for (int i = 0; i <= (int) GlobalNamespace::BeatmapDifficulty::ExpertPlus; i++)
         difficultyTexts->Add(GlobalNamespace::BeatmapDifficultyMethods::Name((GlobalNamespace::BeatmapDifficulty) i));
 
-    auto filterer = UnityEngine::Resources::FindObjectsOfTypeAll<GlobalNamespace::SearchFilterParamsViewController*>()->First();
-    characteristics = ListW<GlobalNamespace::BeatmapCharacteristicSO*>(
+    auto filterers = UnityEngine::Resources::FindObjectsOfTypeAll<GlobalNamespace::SearchFilterParamsViewController*>();
+    auto filterer = filterers[0];
+    characteristics = ListW<GlobalNamespace::BeatmapCharacteristic>(
         filterer->_beatmapCharacteristicsDropdown->_beatmapCharacteristicCollection->beatmapCharacteristics
     );
     characteristicTexts = ListW<StringW>::New(characteristics->Count);
     for (auto& characteristic : characteristics)
         characteristicTexts->Add(Utils::CharacteristicName(characteristic));
-    // weird const requrement
-    characteristicTextsWithAll = ListW<StringW>::New((std::span<StringW const>) characteristicTexts.ref_to());
-    characteristicTextsWithAll->Insert(0, "All");
+    characteristicTextsWithAll = ListW<StringW>::New(characteristicTexts->Count + 1);
+    characteristicTextsWithAll->Add("All");
+    for (auto& text : characteristicTexts)
+        characteristicTextsWithAll->Add(text);
 
     filter.searchText = "";
     filter.difficulties = GlobalNamespace::BeatmapDifficultyMask::All;
@@ -78,9 +82,13 @@ void AllSongs::PostParse() {
         return;
 
     layout->gameObject->AddComponent<UnityEngine::UI::LayoutElement*>()->preferredWidth = 100;
-    auto existing = UnityEngine::Resources::FindObjectsOfTypeAll<GlobalNamespace::LevelCollectionTableView*>()->First([](auto obj) {
-        return obj->transform->parent->name == std::string("LevelCollecionViewController");
-    });
+    GlobalNamespace::LevelCollectionTableView* existing = nullptr;
+    for (auto obj : UnityEngine::Resources::FindObjectsOfTypeAll<GlobalNamespace::LevelCollectionTableView*>()) {
+        if (obj->transform->parent->name == std::string("LevelCollecionViewController")) {
+            existing = obj;
+            break;
+        }
+    }
     layout->gameObject->active = false;
     levelTable = UnityEngine::Object::Instantiate(existing, layout, false);
     levelTable->_additionalContentModel = existing->_additionalContentModel;
@@ -145,7 +153,9 @@ void AllSongs::Refresh() {
         levelPacks[i++] = dlc;
     levelPacks[i] = SongCore::API::Loading::GetCustomLevelPack();
 
-    filterTask = GlobalNamespace::LevelFilter::FilterLevelsAsync(levelPacks, filter, playerDataModel, levelTable->_entitlementModel, nullptr);
+    filterTask = GlobalNamespace::LevelFilter::FilterLevelsAsync(
+        levelPacks, filter, GlobalNamespace::GameplayType::BeatSaber, playerDataModel, levelTable->_entitlementModel, {}
+    );
 
     if (filterTask->IsCompleted) {
         FinishFilterTask();
@@ -186,8 +196,9 @@ void AllSongs::FinishFilterTask() {
 
     levelTable->_tableView->ClearSelection();
     for (auto& level : selectedLevels) {
-        if (auto newIdx = currentLevels.index_of(level))
-            levelTable->_tableView->_selectedCellIdxs->Add(*newIdx);
+        auto newIdx = currentLevels.index_of(level);
+        if (newIdx != (il2cpp_array_size_t) -1)
+            levelTable->_tableView->_selectedCellIdxs->Add((int) newIdx);
     }
     levelTable->_tableView->RefreshCells(true, false);
     // bool canScroll = levelTable->_tableView->scrollView->_verticalScrollIndicator->gameObject->active;
@@ -214,7 +225,7 @@ void AllSongs::UpdateOptionsButton() {
 
     bool canDelete = false;
     for (auto& idx : selected) {
-        if (il2cpp_utils::try_cast<SongCore::SongLoader::CustomBeatmapLevel>(currentLevels[idx])) {
+        if (i2c::try_cast<SongCore::SongLoader::CustomBeatmapLevel*>(currentLevels[idx])) {
             canDelete = true;
             break;
         }
@@ -290,7 +301,7 @@ void AllSongs::unplayedToggled(bool value) {
 }
 
 void AllSongs::difficultySelected(StringW value) {
-    int diff = difficultyTexts.index_of(value).value();
+    int diff = (int) difficultyTexts.index_of(value);
     // lame
     switch (diff - 1) {
         case -1:
@@ -317,9 +328,11 @@ void AllSongs::difficultySelected(StringW value) {
 
 void AllSongs::characteristicSelected(StringW value) {
     if (value != "All") {
-        auto idx = characteristicTexts.index_of(value).value();
-        auto characteristic = characteristics[idx];
-        filter.characteristicSerializedName = characteristic->serializedName;
+        auto idx = characteristicTexts.index_of(value);
+        if (idx >= 0) {
+            auto characteristic = characteristics[(il2cpp_array_size_t) idx];
+            filter.characteristicSerializedName = GlobalNamespace::BeatmapCharacteristicExtensions::SerializedName(characteristic);
+        }
     } else
         filter.characteristicSerializedName = nullptr;
     Refresh();
@@ -344,9 +357,9 @@ void AllSongs::deleteClicked() {
     std::vector<std::shared_future<void>> futures = {};
     for (auto& idx : Utils::GetSelected(levelTable->_tableView)) {
         auto level = currentLevels[idx];
-        if (auto custom = il2cpp_utils::try_cast<SongCore::SongLoader::CustomBeatmapLevel>(level)) {
+        if (auto custom = i2c::try_cast<SongCore::SongLoader::CustomBeatmapLevel*>(level)) {
             PlaylistCore::RemoveSongFromAllPlaylists(level);
-            futures.emplace_back(SongCore::API::Loading::DeleteSong(*custom));
+            futures.emplace_back(SongCore::API::Loading::DeleteSong(custom));
         }
     }
 
@@ -372,8 +385,8 @@ void AllSongs::betweenClicked() {
     auto start = currentLevels.index_of(selectionsOrder[selectionsOrder.size() - 1]);
     auto end = currentLevels.index_of(selectionsOrder[selectionsOrder.size() - 2]);
     selectionsOrder.clear();  // choosing not to have it go back to the previous pair if you click it again
-    if (start && end)
-        Utils::AddSelected(levelTable->_tableView, *start, *end);
+    if (start != (il2cpp_array_size_t) -1 && end != (il2cpp_array_size_t) -1)
+        Utils::AddSelected(levelTable->_tableView, (int) start, (int) end);
     CloseOptions();
     UpdateOptionsButton();
 }

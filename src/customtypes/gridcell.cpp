@@ -1,5 +1,7 @@
 #include "customtypes/gridcell.hpp"
 
+#include <limits>
+
 #include "HMUI/Interactable.hpp"
 #include "System/Single.hpp"
 #include "UnityEngine/EventSystems/EventSystem.hpp"
@@ -12,7 +14,7 @@
 #include "bsml/shared/Helpers/getters.hpp"
 #include "bsml/shared/Helpers/utilities.hpp"
 #include "main.hpp"
-#include "metacore/shared/game.hpp"
+#include "metacore-bs/shared/game.hpp"
 
 DEFINE_TYPE(PlaylistManager, GridCell);
 
@@ -36,7 +38,7 @@ bool GridCell::IsPosValid(UnityEngine::EventSystems::PointerEventData* eventData
     auto raycast = eventData->pointerCurrentRaycast;
     if (!raycast.isValid)
         return false;
-    return raycast.screenPosition.x < System::Single::MaxValue || raycast.screenPosition.y < System::Single::MaxValue;
+    return raycast.screenPosition.x < std::numeric_limits<float>::max() || raycast.screenPosition.y < std::numeric_limits<float>::max();
 }
 
 UnityEngine::Vector3 GridCell::GetPointerPos(UnityEngine::EventSystems::PointerEventData* eventData) {

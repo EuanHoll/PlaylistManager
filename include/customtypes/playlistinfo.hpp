@@ -9,6 +9,7 @@
 #include "UnityEngine/GameObject.hpp"
 #include "UnityEngine/UI/Button.hpp"
 #include "UnityEngine/UI/GridLayoutGroup.hpp"
+#include "beatsaber-hook/shared/listw.hpp"
 #include "custom-types/shared/macros.hpp"
 
 DECLARE_CLASS_CODEGEN(PlaylistManager, PlaylistInfo, HMUI::ViewController) {

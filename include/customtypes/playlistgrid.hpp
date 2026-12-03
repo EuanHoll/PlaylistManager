@@ -2,6 +2,7 @@
 
 #include "HMUI/ViewController.hpp"
 #include "UnityEngine/UI/GridLayoutGroup.hpp"
+#include "beatsaber-hook/shared/listw.hpp"
 #include "bsml/shared/BSML/Components/ScrollableContainer.hpp"
 #include "custom-types/shared/macros.hpp"
 #include "customtypes/gridcell.hpp"

@@ -11,7 +11,7 @@
 #include "bsml/shared/Helpers/utilities.hpp"
 #include "customtypes/mainmenu.hpp"
 #include "manager.hpp"
-#include "metacore/shared/game.hpp"
+#include "metacore-bs/shared/game.hpp"
 #include "playlistcore/shared/PlaylistCore.hpp"
 #include "utils.hpp"
 

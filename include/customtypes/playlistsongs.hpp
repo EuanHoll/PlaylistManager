@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GlobalNamespace/BeatmapCharacteristicSO.hpp"
+#include "GlobalNamespace/BeatmapCharacteristic.hpp"
 #include "GlobalNamespace/LevelCollectionTableView.hpp"
 #include "GlobalNamespace/LevelFilter.hpp"
 #include "GlobalNamespace/PlayerDataModel.hpp"
@@ -81,7 +81,7 @@ DECLARE_CLASS_CODEGEN(PlaylistManager, PlaylistSongs, HMUI::ViewController) {
     DECLARE_INSTANCE_METHOD(void, highlightCharSelected, StringW value);
     DECLARE_INSTANCE_METHOD(void, difficultyToggled, int difficulty, bool value);
 
-    DECLARE_INSTANCE_FIELD(ListW<GlobalNamespace::BeatmapCharacteristicSO*>, characteristics);
+    DECLARE_INSTANCE_FIELD(ListW<GlobalNamespace::BeatmapCharacteristic>, characteristics);
     DECLARE_INSTANCE_FIELD(ArrayW<GlobalNamespace::BeatmapLevel*>, currentLevels);
     DECLARE_INSTANCE_FIELD_DEFAULT(GlobalNamespace::LevelFilter, filter, {});
     DECLARE_INSTANCE_FIELD_DEFAULT(GlobalNamespace::LevelFilter*, overrideFilter, nullptr);

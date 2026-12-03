@@ -1,6 +1,8 @@
 #pragma once
 
-#include "GlobalNamespace/BeatmapCharacteristicSO.hpp"
+#include <future>
+
+#include "GlobalNamespace/BeatmapCharacteristic.hpp"
 #include "HMUI/IconSegmentedControl.hpp"
 #include "HMUI/ImageView.hpp"
 #include "HMUI/InputFieldView.hpp"
@@ -17,7 +19,7 @@ namespace Utils {
 
     void InvertSelected(HMUI::TableView* tableView);
 
-    StringW CharacteristicName(GlobalNamespace::BeatmapCharacteristicSO* characteristic);
+    StringW CharacteristicName(GlobalNamespace::BeatmapCharacteristic characteristic);
 
     std::vector<PlaylistCore::Playlist*> GetPlaylistsWithSong(GlobalNamespace::BeatmapLevel* level);
 
@@ -25,9 +27,9 @@ namespace Utils {
 
     PlaylistCore::BPSong* GetLevelJson(PlaylistCore::Playlist* playlist, GlobalNamespace::BeatmapLevel* level);
 
-    std::set<int> GetHighlightedDifficulties(PlaylistCore::BPSong const& song, GlobalNamespace::BeatmapCharacteristicSO* characteristic);
+    std::set<int> GetHighlightedDifficulties(PlaylistCore::BPSong const& song, GlobalNamespace::BeatmapCharacteristic characteristic);
 
-    bool IsDifficultyHighlighted(PlaylistCore::BPSong const& song, GlobalNamespace::BeatmapCharacteristicSO* characteristic, int difficulty);
+    bool IsDifficultyHighlighted(PlaylistCore::BPSong const& song, GlobalNamespace::BeatmapCharacteristic characteristic, int difficulty);
 
     void SetDifficultyHighlighted(PlaylistCore::BPSong& song, std::string characteristicSerializedName, int difficulty, bool value);
 

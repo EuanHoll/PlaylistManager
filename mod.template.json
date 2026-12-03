@@ -5,11 +5,15 @@
   "id": "${mod_id}",
   "author": "Metalit",
   "version": "${version}",
+  "modloader": "Scotland2",
   "packageId": "com.beatgames.beatsaber",
-  "packageVersion": "1.40.8_7379",
+  "packageVersion": "1.45.3_30054",
   "description": "Manage all your songs and playlists!",
   "coverImage": "cover.png",
   "dependencies": [],
+  "lateModFiles": [
+    "${binary}"
+  ],
   "libraryFiles": [],
   "fileCopies": []
 }

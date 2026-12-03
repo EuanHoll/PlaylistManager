@@ -10,7 +10,7 @@
 #include "main.hpp"
 #include "manager.hpp"
 #include "metacore/shared/delegates.hpp"
-#include "metacore/shared/game.hpp"
+#include "metacore-bs/shared/game.hpp"
 #include "playlistcore/shared/PlaylistCore.hpp"
 #include "utils.hpp"
 
@@ -110,9 +110,9 @@ void PlaylistInfo::Refresh() {
         return;
 
     auto& json = playlist->playlistJSON;
-    nameInput->text = json.PlaylistTitle;
-    authorInput->text = json.PlaylistAuthor.value_or("");
-    descriptionText->SetText(json.PlaylistDescription.value_or("No description"));
+    nameInput->text = json.playlistTitle;
+    authorInput->text = json.playlistAuthor.value_or("");
+    descriptionText->SetText(json.playlistDescription.value_or("No description"));
     coverImage->sprite = PlaylistCore::GetCoverImage(playlist);
 
     bool creation = Manager::IsCreatingPlaylist();
@@ -121,7 +121,7 @@ void PlaylistInfo::Refresh() {
 
     if (!creation) {
         bool canDownload = PlaylistCore::PlaylistHasMissingSongs(playlist);
-        bool canSync = playlist->playlistJSON.CustomData && playlist->playlistJSON.CustomData->SyncURL.has_value();
+        bool canSync = playlist->playlistJSON.customData && playlist->playlistJSON.customData->syncURL.has_value();
         bool canProcess = !Manager::GetSyncing() && !Manager::GetDownloading();
         editIconControl->_dataItems[2]->interactable = canDownload;
         editIconControl->_dataItems[3]->interactable = canSync;

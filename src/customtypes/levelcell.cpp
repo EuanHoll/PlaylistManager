@@ -1,12 +1,15 @@
 #include "customtypes/levelcell.hpp"
 
+#include <limits>
+
 #include "HMUI/ScrollView.hpp"
-#include "System/Single.hpp"
 #include "UnityEngine/EventSystems/PointerEventData.hpp"
 #include "UnityEngine/GameObject.hpp"
 #include "UnityEngine/RectTransform.hpp"
+#include "UnityEngine/Time.hpp"
 #include "UnityEngine/UI/Image.hpp"
 #include "UnityEngine/UI/RectMask2D.hpp"
+#include "beatsaber-hook/shared/listw.hpp"
 #include "bsml/shared/Helpers/getters.hpp"
 #include "customtypes/tablecallbacks.hpp"
 #include "main.hpp"
@@ -35,7 +38,7 @@ bool LevelCell::IsPosValid(UnityEngine::EventSystems::PointerEventData* eventDat
     auto raycast = eventData->pointerCurrentRaycast;
     if (!raycast.isValid)
         return false;
-    return raycast.screenPosition.x < System::Single::MaxValue || raycast.screenPosition.y < System::Single::MaxValue;
+    return raycast.screenPosition.x < std::numeric_limits<float>::max() || raycast.screenPosition.y < std::numeric_limits<float>::max();
 }
 
 UnityEngine::Vector3 LevelCell::GetPointerPos(UnityEngine::EventSystems::PointerEventData* eventData) {
@@ -98,9 +101,9 @@ void LevelCell::OnDrag(UnityEngine::EventSystems::PointerEventData* eventData) {
         transform->localPosition = {0, std::clamp(y, min, max), 0};
         // scroll if within cell of end
         if (y < min + (cellSize * 0.5))
-            table->scrollView->HandleJoystickWasNotCenteredThisFrame({0, -0.8});
+            table->scrollView->HandleJoystickWasNotCenteredThisFrame({0, -0.8}, UnityEngine::Time::get_deltaTime());
         else if (y > max - (cellSize * 0.5))
-            table->scrollView->HandleJoystickWasNotCenteredThisFrame({0, 0.8});
+            table->scrollView->HandleJoystickWasNotCenteredThisFrame({0, 0.8}, UnityEngine::Time::get_deltaTime());
         else
             table->scrollView->HandleJoystickWasCenteredThisFrame();
         // update cell index to avoid it being hidden by scrolling
